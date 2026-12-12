@@ -22,6 +22,42 @@
 
 _Upgrade instructions to earlier versions, up to and including 3.0, are available [here](UPGRADE-3.0.md)_
 
+## 4.0-M8
+
+### [bootique-jetty #144](https://github.com/bootique/bootique-jetty/issues/144) Static resource "resourceBase" renamed to "baseResource"
+
+Following Jetty 12.1, the static servlet parameter that points to the folder with static files has been renamed from
+`resourceBase` to `baseResource`. For consistency, Bootique's own config and API that set the same thing were renamed
+as well:
+
+| Deprecated                                        | Replacement                                       |
+|---------------------------------------------------|---------------------------------------------------|
+| `jetty.servlets.<name>.params.resourceBase`       | `jetty.servlets.<name>.params.baseResource`       |
+| `jetty.staticResourceBase`                        | `jetty.baseResource`                              |
+| `MappedServlet.ofStatic(..).resourceBase(..)`     | `MappedServlet.ofStatic(..).baseResource(..)`     |
+
+The old names still work, but the config ones print a deprecation warning on startup, and are ignored if the new name
+is also set. Rename them in your configs (including the `bq.jetty.*` properties set via the environment or system
+properties) and code:
+
+```yaml
+# before
+jetty:
+  staticResourceBase: "classpath:com/example/docroot"
+  servlets:
+    myservlet:
+      params:
+        resourceBase: "classpath:com/example/docroot"
+
+# after
+jetty:
+  baseResource: "classpath:com/example/docroot"
+  servlets:
+    myservlet:
+      params:
+        baseResource: "classpath:com/example/docroot"
+```
+
 ## 4.0-M6
 
 ### [bootique #385](https://github.com/bootique/bootique/issues/385) Long CLI options can no longer be spelled with a single dash
