@@ -58,6 +58,21 @@ jetty:
         baseResource: "classpath:com/example/docroot"
 ```
 
+### [bootique-logback #80](https://github.com/bootique/bootique-logback/issues/80) Runtime shutdown no longer stops the Logback context
+
+On shutdown, a Bootique runtime used to stop the Logback `LoggerContext`, which is a JVM-wide singleton owned by SLF4J.
+Now it only stops the appenders that Bootique created from the `log` config. This makes no difference for apps
+configured via Bootique `log` config. But if you set `log.useLogbackConfig: true` and configure appenders in your own
+Logback config file, Bootique no longer stops them on shutdown. If you need them flushed and stopped when the app exits
+(e.g., if you use `AsyncAppender`), add Logback's standard shutdown hook to your config:
+
+```xml
+<configuration>
+    <shutdownHook/>
+    ...
+</configuration>
+```
+
 ## 4.0-M6
 
 ### [bootique #385](https://github.com/bootique/bootique/issues/385) Long CLI options can no longer be spelled with a single dash
