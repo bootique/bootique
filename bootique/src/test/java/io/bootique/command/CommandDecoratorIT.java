@@ -323,9 +323,10 @@ public class CommandDecoratorIT {
                 tg = tg.getParent();
             }
 
+            // "activeCount()" is only an estimate; threads may exit before "enumerate()", leaving trailing nulls
             Thread[] active = new Thread[tg.activeCount()];
-            tg.enumerate(active);
-            return Arrays.stream(active);
+            int count = tg.enumerate(active);
+            return Arrays.stream(active, 0, count);
         }
     }
 
