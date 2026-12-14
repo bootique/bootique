@@ -58,6 +58,39 @@ jetty:
         baseResource: "classpath:com/example/docroot"
 ```
 
+### [bootique-jetty #145](https://github.com/bootique/bootique-jetty/issues/145) Jetty processes requests on virtual threads
+
+Jetty now processes requests on virtual threads by default. Since the thread pool no longer limits how many requests
+run at once, a Jetty `QoSHandler` does it instead: up to `jetty.maxRequestCount` requests are processed concurrently,
+and up to `jetty.maxSuspendedRequestCount` more wait for their turn without holding a thread. The thread pool settings
+are deprecated:
+
+| Property                         | Default | Notes                                                                        |
+|----------------------------------|---------|------------------------------------------------------------------------------|
+| `jetty.maxRequestCount`          | 200     | New. Max requests processed concurrently                                     |
+| `jetty.maxSuspendedRequestCount` | 1024    | New. Max requests waiting for their turn                                     |
+| `jetty.maxThreads`               | 200     | Deprecated. Used as `maxRequestCount` if that is not set                     |
+| `jetty.minThreads`               | 4       | Deprecated. Ignored                                                          |
+| `jetty.platformThreads`          | `false` | Deprecated. `true` switches back to platform threads (a temporary fallback)  |
+
+If you set `jetty.maxThreads`, its value carries over as the request limit, so no config changes are required. Still,
+you should rename it to `jetty.maxRequestCount`, as it now prints a deprecation warning on startup.
+
+Things to watch for:
+
+* Previously, requests over the limit waited in an unbounded queue. Now, once `maxSuspendedRequestCount` requests are
+  waiting, new requests are rejected right away with status 503.
+* On Java 21–23, a virtual thread that blocks inside a `synchronized` block holds its platform carrier thread (fixed in
+  Java 24, JEP 491). Some older libraries, e.g. MySQL Connector/J 8.x, do this, which may stall request processing under
+  load. Connector/J 9.x and HikariCP 6.x are fine. Upgrade such libraries, run on Java 24+, or set
+  `jetty.platformThreads: true`.
+* With `bootique-jetty-instrumented`, the `ThreadPool.Size` and `ThreadPool.Utilization` metrics (and the
+  `poolUtilizationThresholds` health check based on them) now report the number of requests in progress and its ratio
+  to `maxRequestCount`, instead of the thread pool stats.
+* The `ThreadPool.QueuedRequests` metric, its health check and the `jetty.health.queuedRequestsThresholds` config,
+  deprecated in 4.0-M2, are no longer deprecated. They now report the number of waiting requests (default thresholds:
+  warning at 3, critical at 15). In the platform threads mode, the metric still reports zero.
+
 ### [bootique-logback #80](https://github.com/bootique/bootique-logback/issues/80) Runtime shutdown no longer stops the Logback context
 
 On shutdown, a Bootique runtime used to stop the Logback `LoggerContext`, which is a JVM-wide singleton owned by SLF4J.
